@@ -123,4 +123,54 @@ class TestAccountService(TestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_415_UNSUPPORTED_MEDIA_TYPE)
 
-    # ADD YOUR TEST CASES HERE ...
+
+    def test_get_account(self):
+        """It should retrieve an account"""
+        account = self._create_accounts(1)[0]
+        response = self.client.get(f"{BASE_URL}/{account.id}")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["name"], account.name)
+
+    def test_get_missing_account(self):
+        """It should return 404 for a missing account"""
+        self.assertEqual(self.client.get(f"{BASE_URL}/0").status_code, 404)
+
+    def test_update_account(self):
+        """It should update an account"""
+        account = self._create_accounts(1)[0]
+        data = account.serialize()
+        data["name"] = "Updated Name"
+        response = self.client.put(f"{BASE_URL}/{account.id}", json=data)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["name"], "Updated Name")
+        self.assertEqual(Account.find(account.id).name, "Updated Name")
+
+    def test_update_missing_account(self):
+        """It should return 404 for a missing account"""
+        response = self.client.put(f"{BASE_URL}/0", json={})
+        self.assertEqual(response.status_code, 404)
+
+    def test_delete_account(self):
+        """It should delete an account"""
+        account = self._create_accounts(1)[0]
+        response = self.client.delete(f"{BASE_URL}/{account.id}")
+        self.assertEqual(response.status_code, 204)
+        self.assertIsNone(Account.find(account.id))
+
+    def test_delete_missing_account(self):
+        """It should allow repeated deletion"""
+        self.assertEqual(self.client.delete(f"{BASE_URL}/0").status_code, 204)
+
+    def test_list_accounts(self):
+        """It should list all accounts"""
+        self._create_accounts(3)
+        response = self.client.get(BASE_URL)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.get_json()), 3)
+
+    def test_list_accounts_by_name(self):
+        """It should filter accounts by name"""
+        account = self._create_accounts(1)[0]
+        response = self.client.get(BASE_URL, query_string={"name": account.name})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.get_json()), 1)
