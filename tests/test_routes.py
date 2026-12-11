@@ -173,3 +173,17 @@ class TestAccountService(TestCase):
         response = self.client.get(BASE_URL, query_string={"name": account.name})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.get_json()), 1)
+
+    def test_method_not_allowed(self):
+        """It should reject unsupported HTTP methods"""
+        response = self.client.patch(BASE_URL)
+        self.assertEqual(response.status_code, 405)
+        self.assertEqual(response.get_json()["status"], 405)
+
+    def test_internal_server_error_handler(self):
+        """It should return a structured internal server error"""
+        from service.common.error_handlers import internal_server_error
+        with app.test_request_context():
+            response, code = internal_server_error(Exception("Test error"))
+            self.assertEqual(code, 500)
+            self.assertEqual(response.get_json()["error"], "Internal Server Error")
