@@ -36,3 +36,52 @@ spec:
         value: $(params.branch)
       runAfter:
         - init
+
+    - name: lint
+      runAfter:
+        - clone
+      taskSpec:
+        workspaces:
+          - name: source
+        steps:
+          - name: flake8
+            image: python:3.9-slim
+            workingDir: $(workspaces.source.path)
+            script: |
+              #!/bin/sh
+              set -eu
+              pip install flake8==4.0.1
+              flake8 service tests --count --max-line-length=100
+      workspaces:
+        - name: source
+          workspace: pipeline-workspace
+
+    - name: tests
+      runAfter:
+        - lint
+      taskSpec:
+        workspaces:
+          - name: source
+        sidecars:
+          - name: postgres
+            image: postgres:14
+            env:
+              - name: POSTGRES_PASSWORD
+                value: postgres
+        steps:
+          - name: coverage
+            image: python:3.9-slim
+            workingDir: $(workspaces.source.path)
+            env:
+              - name: DATABASE_URI
+                value: postgresql://postgres:postgres@localhost:5432/postgres
+            script: |
+              #!/bin/sh
+              set -eu
+              pip install -r requirements.txt
+else: raise RuntimeError(\\"Database unavailable\\")")'
+              coverage run --source=service -m unittest discover -s tests
+              coverage report -m --fail-under=95
+      workspaces:
+        - name: source
+          workspace: pipeline-workspace
